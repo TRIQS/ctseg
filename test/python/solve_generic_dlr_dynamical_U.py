@@ -32,7 +32,7 @@ g_coupling = 1.
 w_max = 10.
 dlr_eps = 1e-10
 n_tau = 2051
-n_tau_bosonic = 2001
+n_tau_bosonic = 2051
 
 # Fermionic hybridization on MeshDLRImFreq
 mesh_f = MeshDLRImFreq(beta=beta, statistic='Fermion', w_max=w_max, eps=dlr_eps, symmetrize=True)
@@ -68,8 +68,12 @@ results = solve_generic(
 
 if mpi.is_master_node():
     # DLR output conversion should have been applied
-    sigma_mesh_type = type(results.Sigma_iw.mesh).__name__
+    sigma_mesh_type = type(results.Sigma_dynamic.mesh).__name__
     assert 'DLR' in sigma_mesh_type, f"expected DLR mesh, got {sigma_mesh_type}"
+    pi_mesh_type = type(results.Pi_iw.mesh).__name__
+    assert 'DLR' in pi_mesh_type, f"expected DLR mesh, got {pi_mesh_type}"
+    w_mesh_type = type(results.W_iw.mesh).__name__
+    assert 'DLR' in w_mesh_type, f"expected DLR mesh, got {w_mesh_type}"
 
     # Analytic HF + dynamic D0 exercises extract_screen_matrix_from_D0_tau
     assert results.Sigma_HartreeFock is not None
@@ -81,6 +85,9 @@ if mpi.is_master_node():
         A['Sigma_dynamic'] = results.Sigma_dynamic
         A['Sigma_HartreeFock'] = results.Sigma_HartreeFock
         A['densities'] = results.Solver.results.densities
+        A['Pi_iw'] = results.Pi_iw
+        A['W_iw'] = results.W_iw
+        A['Chi_iw'] = results.Chi_iw
 
     h5diff("solve_generic_dlr_dynamical_U.out.h5",
            "solve_generic_dlr_dynamical_U.ref.h5", precision=2e-9)

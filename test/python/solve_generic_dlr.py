@@ -11,10 +11,10 @@ Exercises:
     extract_u_tensor_from_h_int + densities)
   - DLR output conversion in postprocess (dlr_w_max + dlr_eps pulled
     from the Delta_iw mesh -> make_gf_dlr_imfreq applied to
-    Sigma_iw / G_iw)
+    Sigma_dynamic / G_iw)
 """
 
-from triqs.gfs import MeshDLRImFreq, Gf, BlockGf, iOmega_n, inverse
+from triqs.gfs import MeshDLRImFreq, MeshImFreq, Gf, BlockGf, iOmega_n, inverse
 from triqs.operators import n
 import triqs.utility.mpi as mpi
 import h5
@@ -54,9 +54,9 @@ results = solve_generic(
 )
 
 if mpi.is_master_node():
-    # DLR conversion should have been applied: Sigma_iw / G_iw now live on
+    # DLR conversion should have been applied: Sigma_dynamic / G_iw now live on
     # a DLR-imfreq mesh
-    sigma_mesh_type = type(results.Sigma_iw.mesh).__name__
+    sigma_mesh_type = type(results.Sigma_dynamic.mesh).__name__
     g_mesh_type = type(results.G_iw.mesh).__name__
     assert 'DLR' in sigma_mesh_type, f"expected DLR mesh, got {sigma_mesh_type}"
     assert 'DLR' in g_mesh_type, f"expected DLR mesh, got {g_mesh_type}"

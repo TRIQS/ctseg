@@ -492,12 +492,11 @@ def postprocess(
             )
         )
 
-    wmax = post_proc_params.get('dlr_w_max')
-    eps = post_proc_params.get('dlr_eps')
-    if wmax is not None and eps is not None:
+    dlr_mesh = post_proc_params.get('dlr_mesh')
+    if dlr_mesh is not None:
         from triqs.solver_utils import make_gf_dlr_imfreq
-        keys = ['Sigma_iw', 'G_iw'] + (['Pi_iw', 'W_iw', 'Chi_iw'] if has_chi else [])
+        keys = ['Sigma_dynamic', 'G_iw'] + (['Pi_iw', 'W_iw', 'Chi_iw'] if has_chi else [])
         for k in keys:
-            pp_results[k] = make_gf_dlr_imfreq(pp_results[k], w_max=wmax, eps=eps)
+            pp_results[k] = make_gf_dlr_imfreq(pp_results[k], w_max=dlr_mesh.w_max, eps=dlr_mesh.eps)
 
     return pp_results
