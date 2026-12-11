@@ -54,6 +54,7 @@ def _prepare_solver(
     h_loc0_bl,
     h_int,
     solve_density_only=False,
+    has_D0=False,
     **solver_interface_params,
 ):
     """Prepare the CT-SEG solver instance and split parameters into solver/post-processing."""
@@ -70,28 +71,35 @@ def _prepare_solver(
     solver_params['measure_densities'] = True
     solver_params['measure_G_tau'] = not solve_density_only
     solver_params['measure_F_tau'] = not solve_density_only
-    solver_params['measure_nn_tau'] = not solve_density_only
+    solver_params['measure_nn_nu_dlr'] = has_D0 and not solve_density_only
+
+    post_proc_params = {k: solver_params.pop(k, default) for k, default in _POST_PROC_DEFAULTS.items()}
+    post_proc_params['dlr_mesh'] = None
 
     if isinstance(mesh, MeshDLRImFreq):
         solver_params.setdefault('dlr_omega_max', mesh.w_max)
-        solver_params.setdefault('dlr_eps', mesh.eps)
+        solver_params.setdefault('dlr_epsilon', mesh.eps)
+        post_proc_params['dlr_mesh'] = mesh
         max_dlr_idx = max(abs(iw.index) for iw in mesh)
         if max_dlr_idx > n_iw:
             mpi.report(f"WARNING: n_iw = {n_iw} is smaller than the maximum DLR frequency index"
                        f" ({max_dlr_idx}). Setting n_iw to {max_dlr_idx+1}.")
             n_iw = max_dlr_idx + 1
 
+    # The Fourier transforms in the post-processing need at least 2*n_iw + 1 tau points.
+    # Checked here so that the solve does not abort only after the Monte Carlo run.
+    if not solve_density_only and n_tau < 2 * n_iw + 1:
+        raise ValueError(f"n_tau = {n_tau} must be at least 2*n_iw + 1 = {2*n_iw + 1}.")
+    if solver_params['measure_nn_nu_dlr'] and n_tau_bosonic < 2 * n_iw + 1:
+        raise ValueError(f"n_tau_bosonic = {n_tau_bosonic} must be at least 2*n_iw + 1 = {2*n_iw + 1}.")
+
     S = Solver(gf_struct=gf_struct, beta=beta, n_tau=n_tau, n_tau_bosonic=n_tau_bosonic)
-    # Solver does not expose these as attributes; postprocess_sigma relies on them
+    # Solver does not expose these as attributes; postprocess_sigma and postprocess_pi rely on them
     S.n_iw = n_iw
     S.beta = beta
     S.gf_struct = gf_struct
     S.h_int = h_int
     S.h_loc0_mat = h_loc0_bl
-
-    post_proc_params = {k: solver_params.pop(k, default) for k, default in _POST_PROC_DEFAULTS.items()}
-    post_proc_params['dlr_w_max'] = solver_params.pop('dlr_omega_max', None)
-    post_proc_params['dlr_eps'] = solver_params.pop('dlr_eps', None)
 
     return S, n_tau, solver_params, post_proc_params
 
@@ -99,6 +107,11 @@ def _prepare_solver(
 def _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau):
     """Prepare Delta(tau) and D0(tau) on the solver's tau mesh."""
     mesh = Delta_iw.mesh
+    if D0_iw is not None:
+        for name1, name2 in D0_iw.indices:
+            if type(D0_iw[name1, name2].mesh) is not type(mesh):
+                raise ValueError(f"D0_iw is on a {type(D0_iw[name1, name2].mesh).__name__}, but Delta_iw is on a"
+                                 f" {type(mesh).__name__}. They must be on the same type of mesh.")
 
     if isinstance(mesh, MeshDLRImFreq):
         S.Delta_tau << make_gf_imtime(Delta_iw, n_tau)
@@ -135,7 +148,7 @@ def _run_solver(Delta_iw, h_loc0, h_int, D0_iw, solve_density_only, **params):
 
     S, n_tau, solver_params, post_proc_params = _prepare_solver(
         Delta_iw, h_loc0_bl, h_int,
-        solve_density_only=solve_density_only, **params,
+        solve_density_only=solve_density_only, has_D0=D0_iw is not None, **params,
     )
     _prepare_delta_tau(S, Delta_iw, D0_iw, n_tau)
 

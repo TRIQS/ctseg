@@ -10,10 +10,9 @@ Mirrors the physics of dynamical_U.py.  Exercises:
   - compute_sigma_hartreefock picking up the dynamic screening term via
     extract_screen_matrix_from_D0_tau (triggered by analytic_hf=True
     AND a non-None solver.D0_tau)
-
-postprocess_pi does NOT run for ctseg because solver.results.nn_nu_dlr is
-not measured; this test asserts that Pi/W/Chi are absent from the
-returned SolverResults.
+  - nn_nu_dlr is measured because D0_iw is given, with the dlr_omega_max
+    and dlr_epsilon passed to solve_generic, so postprocess_pi runs and
+    Pi/W/Chi are returned on a bosonic MeshImFreq
 """
 
 from triqs.gfs import (
@@ -37,7 +36,10 @@ g = 1.
 n_iw = 1025
 n_tau = 2051
 n_iw_bosonic = 1000
-n_tau_bosonic = 2001
+n_tau_bosonic = 2051
+# DLR parameters of the nn_nu_dlr measurement, which runs whenever D0_iw is given
+dlr_omega_max = 10.
+dlr_epsilon = 1e-10
 
 # Fermionic hybridization on MeshImFreq
 iw_mesh_f = MeshImFreq(beta=beta, S='Fermion', n_iw=n_iw)
@@ -70,13 +72,16 @@ results = solve_generic(
     n_warmup_cycles=1000,
     n_cycles=10000,
     analytic_hf=True,
+    dlr_omega_max=dlr_omega_max,
+    dlr_epsilon=dlr_epsilon,
 )
 
 if mpi.is_master_node():
-    # postprocess_pi should NOT have fired (nn_nu_dlr not measured in ctseg)
-    assert 'Pi_iw' not in results.keys()
-    assert 'W_iw' not in results.keys()
-    assert 'Chi_iw' not in results.keys()
+    nn_mesh = results.Solver.results.nn_nu_dlr['up', 'up'].mesh
+    assert (nn_mesh.w_max, nn_mesh.eps) == (dlr_omega_max, dlr_epsilon)
+
+    for key in ('Pi_iw', 'W_iw', 'Chi_iw'):
+        assert results[key].mesh == MeshImFreq(beta=beta, S='Boson', n_iw=n_iw), key
 
     # analytic_hf=True with dynamic interactions picks up the D0 screening
     # term in compute_sigma_hartreefock
