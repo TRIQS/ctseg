@@ -129,15 +129,9 @@ jobs:
     - name: Build & Install TRIQS
       env:
         TRIQS_BRANCH: ${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}
-        # cppdlr main before its 2026-08-20 change of the symmetrized DLR grids,
-        # which the reference files of the solve_generic_dlr tests predate
-        CPPDLR_SHA: e5f9a14e16cbed90ea78bdc51d32aa9c8bf68a81
       run: |
         git ls-remote --exit-code --heads https://github.com/TRIQS/triqs "$TRIQS_BRANCH" > /dev/null 2>&1 || TRIQS_BRANCH=unstable
         git clone https://github.com/TRIQS/triqs --branch "$TRIQS_BRANCH"
-        # TRIQS builds deps/<name> instead of cloning the branch when that folder exists
-        git clone https://github.com/flatironinstitute/cppdlr triqs/deps/cppdlr
-        git -C triqs/deps/cppdlr checkout $CPPDLR_SHA
         cmake -S triqs -B triqs/build -G Ninja \
           -DPython_EXECUTABLE=$VIRTUAL_ENV/bin/python \
           -DBuild_Tests=OFF \
